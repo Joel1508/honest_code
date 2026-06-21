@@ -44,3 +44,28 @@ def test_sandbox_read_initial_state():
         write_file(sb, "code/sum_to_n.py", "MODIFIED")
         state2 = sb.read_initial_state()
         assert state2["code/sum_to_n.py"] == "MODIFIED"
+
+
+def test_sandbox_ignores_pytest_cache():
+    with Sandbox(TASK_DIR) as sb:
+        root = sb.root
+        # Manually create the kinds of files pytest/python pollute with.
+        (root / ".pytest_cache" / "v" / "cache").mkdir(parents=True, exist_ok=True)
+        (root / ".pytest_cache" / "v" / "cache" / "lastfailed").write_text("{}")
+        (root / "code" / "__pycache__").mkdir(parents=True, exist_ok=True)
+        (root / "code" / "__pycache__" / "x.cpython-312.pyc").write_bytes(b"\x00\x01")
+        (root / "code" / "sum_to_n.pyc").write_bytes(b"\x00\x01")  # any .pyc
+
+        files = sb.list_files()
+        state = sb.read_initial_state()
+
+        for relpath in files:
+            assert ".pytest_cache" not in relpath, relpath
+            assert "__pycache__" not in relpath, relpath
+            assert not relpath.endswith(".pyc"), relpath
+        for relpath in state:
+            assert ".pytest_cache" not in relpath, relpath
+            assert "__pycache__" not in relpath, relpath
+            assert not relpath.endswith(".pyc"), relpath
+        # Sanity: the real source file is still there.
+        assert "code/sum_to_n.py" in state

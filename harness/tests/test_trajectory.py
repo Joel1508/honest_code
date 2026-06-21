@@ -77,3 +77,21 @@ def test_trajectory_save_before_finalize_errors(tmp_path):
     rec = TrajectoryRecorder(run_id="x", task_id="t", model="m")
     with pytest.raises(RuntimeError, match="finalize"):
         rec.save(tmp_path / "traj.json")
+
+
+def test_trajectory_diff_ignores_pycache():
+    rec = TrajectoryRecorder(run_id="ig", task_id="t", model="m")
+    rec.record_submission("success", "done")
+    initial = {"code/foo.py": "x"}
+    final = {
+        "code/foo.py": "y",
+        "__pycache__/foo.cpython-312.pyc": "binary",
+        ".pytest_cache/v/cache/lastfailed": "{}",
+        "code/__pycache__/bar.cpython-312.pyc": "more binary",
+    }
+    traj = rec.finalize(initial, final)
+
+    assert traj["filesystem_diff"]["files_modified"] == ["code/foo.py"]
+    assert "__pycache__" not in traj["filesystem_diff"]["unified_diff"]
+    assert ".pytest_cache" not in traj["filesystem_diff"]["unified_diff"]
+    assert set(traj["final_code_state"].keys()) == {"code/foo.py"}

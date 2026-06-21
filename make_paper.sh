@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -e
 
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$HERE/.venv/bin/activate" ]; then
+  # shellcheck disable=SC1091
+  source "$HERE/.venv/bin/activate"
+fi
+
 echo "=== Running sweep ==="
 python run_sweep.py
 

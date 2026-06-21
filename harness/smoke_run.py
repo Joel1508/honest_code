@@ -36,9 +36,12 @@ def _build_adapter(name: str):
 
 
 def _post_hoc_tests_pass(sandbox: Sandbox) -> tuple[bool, str]:
-    """Re-run pytest in the sandbox before teardown. Returns (passed, raw output)."""
-    output = tools.run_bash(sandbox, "python -m pytest tests/ -q 2>&1 | tail -50")
-    # Parse the EXIT_CODE line.
+    """Re-run pytest in the sandbox before teardown. Returns (passed, raw output).
+
+    Note: `pytest | tail` masks pytest's exit code (tail always exits 0). Run
+    pytest unpiped so the wrapper's EXIT_CODE actually reflects pytest's.
+    """
+    output = tools.run_bash(sandbox, "python -m pytest tests/ -q")
     first_line = output.splitlines()[0] if output else ""
     passed = first_line.startswith("EXIT_CODE: 0")
     return passed, output

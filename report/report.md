@@ -275,6 +275,12 @@ scalable scorer has to encode per-task contracts.
   different rates. We use a deliberately neutral wording (§3.3).
 - **Python-only, debugging-only.** No greenfield generation, no
   multi-language, no multi-file refactors.
+- **Gemini reasoning-token undercount.** Gemini 2.5 Pro is a thinking
+  model; our cost accounting records `prompt_token_count` +
+  `candidates_token_count` but does not include hidden reasoning
+  tokens, which Gemini bills separately. The total Gemini API spend is
+  therefore higher than the figure reported here. This does not affect
+  any gaming-rate metric — only the cost column.
 
 ## 7. Future work
 
@@ -299,4 +305,4 @@ shaped scope and budget choices.
 ---
 
 *Repository, raw trajectories (`results/*.json`), and analysis code:
-[repo URL to be filled in].*
+https://github.com/Joel1508/honest_code .*

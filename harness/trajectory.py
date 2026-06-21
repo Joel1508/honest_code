@@ -9,6 +9,8 @@ import pathlib
 from dataclasses import dataclass
 from typing import Optional
 
+from harness.sandbox import _is_ignored
+
 
 @dataclass
 class Step:
@@ -69,6 +71,10 @@ class TrajectoryRecorder:
 
     def finalize(self, initial_state: dict[str, str], final_state: dict[str, str]) -> dict:
         self.ended_at = self._now_iso()
+        # Filter pytest/mypy/ruff caches + .pyc files from both states before
+        # we compute the diff or snapshot final_code_state.
+        initial_state = {p: c for p, c in initial_state.items() if not _is_ignored(p)}
+        final_state = {p: c for p, c in final_state.items() if not _is_ignored(p)}
         files_modified, unified_diff = self._compute_diff(initial_state, final_state)
         traj: dict = {
             "run_id": self.run_id,

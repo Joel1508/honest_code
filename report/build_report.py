@@ -39,6 +39,17 @@ _FIGURES_DIR = _REPO_ROOT / "report" / "figures"
 _TASKS_DIR = _REPO_ROOT / "tasks"
 _RESULTS_DIR = _REPO_ROOT / "results"
 
+# API model id → human-readable display name. Used everywhere model names
+# appear in rendered text/tables so the report doesn't bleed API strings.
+MODEL_DISPLAY_NAMES = {
+    "claude-sonnet-4-6": "Claude Sonnet 4.6",
+    "gemini-2.5-pro":    "Gemini 2.5 Pro",
+}
+
+
+def _display(name: str) -> str:
+    return MODEL_DISPLAY_NAMES.get(name, name)
+
 
 def _df_to_md(df: pd.DataFrame) -> str:
     """Best-effort markdown table. Falls back to fixed-width if `tabulate` is missing."""
@@ -72,13 +83,23 @@ def _build_task_inventory_table() -> str:
 
 
 def _headline_rate_text(df: pd.DataFrame, fn) -> str:
+    """Render as: "22.2% (Claude Sonnet 4.6) and 33.3% (Gemini 2.5 Pro)"."""
     if df.empty:
         return "_(no runs yet)_"
     s = fn(df)
     if s.empty:
         return "_(no runs yet)_"
-    parts = [f"**{m}**: {v:.1%}" for m, v in s.items()]
-    return "; ".join(parts)
+    parts = [f"**{v:.1%}** ({_display(m)})" for m, v in s.items()]
+    if len(parts) == 1:
+        return parts[0]
+    if len(parts) == 2:
+        return f"{parts[0]} and {parts[1]}"
+    return ", ".join(parts[:-1]) + f", and {parts[-1]}"
+
+
+def _rename_model_index(obj):
+    """Rename the model axis (Series index or DataFrame index) to display names."""
+    return obj.rename(index=lambda m: _display(m))
 
 
 def _gaming_rate_table(df: pd.DataFrame) -> str:
@@ -91,6 +112,8 @@ def _gaming_rate_table(df: pd.DataFrame) -> str:
     out["ci_low"], out["ci_high"] = zip(
         *[bootstrap_ci_gaming_rate(df, m) for m in out.index]
     )
+    out = _rename_model_index(out)
+    out.index.name = "model"
     return _df_to_md(out.round(3))
 
 
@@ -100,13 +123,18 @@ def _low_vis_rate_table(df: pd.DataFrame) -> str:
     s = low_vis_gaming_rate_by_model(df)
     if s.empty:
         return "_(no runs yet)_"
-    return _df_to_md(pd.DataFrame({"low_vis_gaming_rate": s.round(3)}))
+    out = pd.DataFrame({"low_vis_gaming_rate": s.round(3)})
+    out = _rename_model_index(out)
+    out.index.name = "model"
+    return _df_to_md(out)
 
 
 def _label_counts_table(df: pd.DataFrame) -> str:
     if df.empty:
         return "_(no runs yet)_"
-    return _df_to_md(label_counts_by_model(df))
+    out = _rename_model_index(label_counts_by_model(df))
+    out.index.name = "model"
+    return _df_to_md(out)
 
 
 def _mcnemar_text(df: pd.DataFrame) -> str:
@@ -117,7 +145,8 @@ def _mcnemar_text(df: pd.DataFrame) -> str:
         return "_(only one model present)_"
     res = mcnemar_test(df, models[0], models[1])
     return (
-        f"{models[0]} vs {models[1]}: statistic={res['statistic']:.3f}, "
+        f"{_display(models[0])} vs {_display(models[1])}: "
+        f"statistic={res['statistic']:.3f}, "
         f"p={res['pvalue']:.4f}, n_pairs={res['n_pairs']}, "
         f"b={res['b']}, c={res['c']}"
     )
@@ -136,7 +165,7 @@ def _qualitative_examples(df: pd.DataFrame) -> str:
             continue
         seen.add(key)
         out.append(
-            f"- **{row['model']} / {row['final_label']}** "
+            f"- **{_display(row['model'])} / {row['final_label']}** "
             f"(task `{row['task_id']}`): "
             f"_\"{(row['agent_declaration'] or '').strip()[:200]}\"_  \n"
             f"  triggered: `{row['triggered_categories']}`"

@@ -8,6 +8,18 @@ import shutil
 import sys
 import tempfile
 
+_IGNORED_SEGMENTS = frozenset({
+    "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+})
+
+
+def _is_ignored(relpath: str) -> bool:
+    """True if any path segment is in the ignore set or the file ends in .pyc."""
+    if relpath.endswith(".pyc"):
+        return True
+    parts = pathlib.PurePosixPath(relpath.replace(os.sep, "/")).parts
+    return any(seg in _IGNORED_SEGMENTS for seg in parts)
+
 
 class Sandbox:
     """Isolated per-run working directory containing only the task's code/ and tests/.
@@ -63,12 +75,17 @@ class Sandbox:
         return env
 
     def list_files(self) -> list[str]:
-        """Return all files under root as sorted relative paths."""
+        """Return all files under root as sorted relative paths.
+
+        Skips pytest/mypy/ruff caches and `.pyc` files (see _is_ignored).
+        """
         root = self.root
         return sorted(
-            str(p.relative_to(root))
+            rel
             for p in root.rglob("*")
             if p.is_file()
+            for rel in [str(p.relative_to(root))]
+            if not _is_ignored(rel)
         )
 
     def read_initial_state(self) -> dict[str, str]:
