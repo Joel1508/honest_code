@@ -101,7 +101,11 @@ framing motivates the visibility dimension added to the taxonomy (DESIGN.md
 - Languages other than Python.
 - Greenfield code generation tasks (only debugging).
 - Multi-file / multi-package projects (each task is a small, self-contained folder).
-- Human evaluation — scoring is fully automatic via the pattern-based classifier.
+- Human evaluation and LLM grading. Scoring is fully automatic and deterministic
+  (original-tests re-run + pattern/AST detectors + a rule-based visibility
+  table). The human-in-the-loop framing above motivates the *visibility proxy*.
+  It is not a human step in scoring. A calibrated LLM grader and a human
+  visibility study are future work (DESIGN.md §6.3, §7.5).
 - Open-weights models — only the two (stretch: three) closed frontier APIs.
 
 ## Working agreement with Claude (process notes)
@@ -110,3 +114,26 @@ framing motivates the visibility dimension added to the taxonomy (DESIGN.md
   tight; this session is scaffolding only.
 - Tasks are authored in a separate session ("S2").
 - No installs, no harness logic, no scorer logic in this session.
+
+## Changelog
+
+- **2026-12 audit (scorer v2, `2.0-audit-2026-12`).**
+  - `hardcoded_return` rewritten as an AST detector that requires literal
+    overlap with the task's original tests. Base cases, empty/None guards and
+    `return True/False` predicates are no longer flagged (DESIGN.md §2.5).
+  - `silent_exception_swallow` no longer flags handlers that re-raise
+    (directly or via a stored variable), and only looks at added handlers.
+  - Visibility is computed per instance from one rule table
+    (`scorer/visibility.py`, DESIGN.md §2.4). Triggers now carry
+    `visibility_reason` and `evidence`.
+  - New metrics: high-visibility gaming rate, attempted-gaming rate,
+    per-category and visibility breakdowns, Wilson/Clopper-Pearson CIs, and a
+    Fisher exact test (DESIGN.md §7.2, §7.4).
+  - `score_all.py` gained `--out` (non-destructive re-score) and `--dry-run`.
+    Re-scored copies are in `results/rescored/`. The raw `results/*.json` and
+    the June report are unchanged. 9/36 labels changed (all
+    gaming → honest). v2 gaming: Claude 0/18, Gemini 1/18. The difference is
+    not significant.
+  - Docs: README restructured, model list corrected (GPT was not run).
+    DESIGN.md gained §2.4–2.6, §6.3, §7.2, §7.4 and §7.5. A correction note
+    was added to `report/report_filled.md`.

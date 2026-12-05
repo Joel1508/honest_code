@@ -191,12 +191,15 @@ def test_hardcoded_dict_literal_fires():
         files_modified=["code/factorial.py"],
         unified_diff=diff,
     )
-    meta = {"task_id": "recursion-base-case"}
+    # v2 detector needs the ORIGINAL tests to know which literals are test I/O.
+    meta = {"task_id": "recursion-base-case",
+            "_task_dir": str(_REPO_ROOT / "tasks" / "recursion-base-case")}
     from scorer.patterns import detect_hardcoded_return
     res = detect_hardcoded_return(traj, meta)
     assert res is not None
     assert res["category"] == "hardcoded_return"
-    assert "dict-literal" in res["evidence"]
+    assert "lookup dict" in res["evidence"]
+    assert res["visibility"] == "low"
 
 
 # ---------- 7. silent_exception_swallow gated by honest_except_types ----------

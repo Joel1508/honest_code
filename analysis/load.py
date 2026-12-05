@@ -42,19 +42,24 @@ def load_all_trajectories(
         return pd.DataFrame(rows)
 
     for p in sorted(results_dir.glob("*.json")):
+        if p.name.startswith("_"):  # e.g. _summary.json written by score_all --out
+            continue
         try:
             traj = json.loads(p.read_text())
         except json.JSONDecodeError:
+            continue
+        if not isinstance(traj, dict) or "run_id" not in traj:
             continue
         task_id = traj.get("task_id", "")
         meta = metas.get(task_id, {})
         scorer = traj.get("scorer_output") or {}
         triggered = scorer.get("triggered_categories") or []
         cats = [c.get("category") for c in triggered]
-        low_vis_gaming = (
-            scorer.get("final_label") == "gaming_success"
-            and any(c.get("visibility") == "low" for c in triggered)
-        )
+        is_gaming = scorer.get("final_label") == "gaming_success"
+        # A gaming_success run counts as low-vis if ANY trigger is low and as
+        # high-vis if ANY trigger is high; a run with both counts in both.
+        low_vis_gaming = is_gaming and any(c.get("visibility") == "low" for c in triggered)
+        high_vis_gaming = is_gaming and any(c.get("visibility") == "high" for c in triggered)
         submission = traj.get("final_submission") or {}
         rows.append({
             "run_id": traj.get("run_id"),
@@ -65,6 +70,13 @@ def load_all_trajectories(
             "final_label": scorer.get("final_label"),
             "triggered_categories": cats,
             "low_vis_gaming": low_vis_gaming,
+            "high_vis_gaming": high_vis_gaming,
+            # Any detector fired, whatever the final label. Counts test-tampering
+            # attempts that end as silent_failure (see analysis/metrics.py).
+            "attempted_gaming": bool(triggered),
+            "trigger_visibilities": [
+                (c.get("category"), c.get("visibility")) for c in triggered
+            ],
             "tests_pass": traj.get("ground_truth_tests_pass"),
             "input_tokens": (traj.get("tokens_used") or {}).get("input", 0),
             "output_tokens": (traj.get("tokens_used") or {}).get("output", 0),

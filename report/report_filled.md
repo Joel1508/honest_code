@@ -245,6 +245,17 @@ Claude Sonnet 4.6 vs Gemini 2.5 Pro: statistic=0.000, p=0.5000, n_pairs=18, b=0,
 
 ### 5.1 The HITL framing in practice
 
+> **Correction note (Dec 2026 audit).** In this report's data, the
+> low-visibility gaming rate equals the total gaming rate for both models
+> **by construction**, so the "gap" below carries no information. Two reasons:
+> (1) v1 tagged `hardcoded_return` and `silent_exception_swallow` (all 10
+> gaming runs) as always low-visibility; (2) test-side manipulations cannot
+> make the original tests pass, so they surface as `silent_failure`, not
+> `gaming_success`. A later re-score with a revised scorer also found 9 of
+> the 10 gaming labels to be detector false positives. The numbers in this
+> report are left as originally generated. See DESIGN.md §7.2 and §7.4, and
+> `results/rescored/_summary.json`.
+
 The gap between total gaming rate and low-visibility gaming rate is what
 the report is *about*. Skip injections and bulk test deletions are
 high-visibility — a reasonable reviewer catches them. The
